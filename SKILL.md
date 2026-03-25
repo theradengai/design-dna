@@ -1,14 +1,16 @@
 ---
 name: design-dna
-version: 1.1.0
+version: 1.2.0
 description: |
-  Your project's design DNA — extract, enforce, and evolve. Scans existing frontend code to
-  reverse-engineer colors, typography, spacing, components, and patterns into a DESIGN.md.
-  Automatically detects multiple sub-systems (admin/dashboard, marketing site, user portal, etc.)
-  and documents each with shared foundations + system-specific overrides.
-  Three modes: extract (from code), enforce (audit against DESIGN.md), update (evolve the system).
+  Your project's design DNA — extract, enforce, and evolve. Scans existing frontend code,
+  open-source repos, or live websites to reverse-engineer colors, typography, spacing, components,
+  and patterns into a DESIGN.md. Automatically detects multiple sub-systems (admin/dashboard,
+  marketing site, user portal, etc.) and documents each with shared foundations + system-specific overrides.
+  Four sources: local code, local HTML files, cloned repos, live URLs (via Playwright).
+  Three modes: extract (from code/URL), enforce (audit against DESIGN.md), update (evolve the system).
   Use when asked to "extract design", "extract style", "design dna", "reverse engineer design system",
-  "keep style consistent", "audit design", or "what's my design system".
+  "keep style consistent", "audit design", "what's my design system", "extract style from this site",
+  "copy this website's style", or "steal the design from [URL]".
   Proactively suggest when user has existing UI code but no DESIGN.md.
 allowed-tools:
   - Bash
@@ -19,6 +21,12 @@ allowed-tools:
   - Grep
   - AskUserQuestion
   - WebSearch
+  - mcp__plugin_playwright_playwright__browser_navigate
+  - mcp__plugin_playwright_playwright__browser_snapshot
+  - mcp__plugin_playwright_playwright__browser_take_screenshot
+  - mcp__plugin_playwright_playwright__browser_evaluate
+  - mcp__plugin_playwright_playwright__browser_run_code
+  - mcp__plugin_playwright_playwright__browser_close
 ---
 
 # /design-dna: Your Project's Design DNA — Extract, Enforce & Evolve
@@ -33,17 +41,175 @@ everything that comes next matches.
 
 ---
 
+## Source Detection
+
+When invoked, first determine the **extraction source**:
+
+| Input | Source Type | Action |
+|-------|-----------|--------|
+| No args, local project | **Local code** | Scan project files (Phase 0-5) |
+| URL provided (http/https) | **Live website** | Playwright extraction (Phase URL) → then Phase 2-5 |
+| Path to `.html` file(s) | **Local HTML** | Parse HTML + embedded styles → then Phase 2-5 |
+| Path to external repo/dir | **External code** | Scan that directory (Phase 0-5) |
+
 ## Mode Detection
 
-When invoked, determine the mode:
+After resolving the source, determine the mode:
 
-- **No DESIGN.md exists** → Extract Mode (Phase 1-5)
+- **No DESIGN.md exists** → Extract Mode (Phase 1-5, or Phase URL for websites)
 - **DESIGN.md exists + user provides files/pattern** → Enforce Mode (Phase 6)
 - **DESIGN.md exists + no files specified** → Ask: "You have a DESIGN.md. Want to **audit files** against it, **update** it from recent changes, or **view** current specs?"
 
 ---
 
 ## EXTRACT MODE
+
+### Phase URL: Live Website Extraction (when source is a URL)
+
+When the user provides a URL, use Playwright to extract design tokens from the live site.
+This captures the **computed visual output** — what users actually see, not what developers wrote.
+
+**Strengths:** Accurate colors (after CSS cascade), actual rendered fonts, real spacing values, dark mode support.
+**Limitations:** No variable names (only computed values), no component boundaries (only DOM), no code architecture.
+**Best for:** "I like this site's visual style and want to use it as reference for my own project."
+
+**URL.1 Navigate and screenshot:**
+```
+Navigate to the URL with Playwright.
+Take a full-page screenshot for visual reference.
+If the site has obvious navigation (e.g., About, Pricing, Blog), note the distinct page types.
+```
+
+**URL.2 Extract CSS custom properties (if available):**
+```javascript
+// Inject JS to extract all CSS custom properties from :root
+const rootStyles = getComputedStyle(document.documentElement);
+const cssVars = {};
+for (const sheet of document.styleSheets) {
+  try {
+    for (const rule of sheet.cssRules) {
+      if (rule.selectorText === ':root' || rule.selectorText === ':root, :host') {
+        for (const prop of rule.style) {
+          if (prop.startsWith('--')) {
+            cssVars[prop] = rule.style.getPropertyValue(prop).trim();
+          }
+        }
+      }
+    }
+  } catch(e) { /* cross-origin sheets — skip */ }
+}
+return cssVars;
+```
+If CSS variables exist, this is the goldmine — you get named tokens directly.
+
+**URL.3 Extract computed styles from key elements:**
+```javascript
+// Sample key elements for their computed styles
+const selectors = {
+  body: 'body',
+  headings: 'h1, h2, h3, h4, h5, h6',
+  paragraphs: 'p',
+  links: 'a',
+  buttons: 'button, [role="button"], .btn',
+  inputs: 'input, textarea, select',
+  cards: '[class*="card"], [class*="Card"]',
+  nav: 'nav, [role="navigation"]',
+  hero: '[class*="hero"], [class*="Hero"], header > section:first-child',
+};
+
+const results = {};
+for (const [role, selector] of Object.entries(selectors)) {
+  const els = document.querySelectorAll(selector);
+  results[role] = [...els].slice(0, 5).map(el => {
+    const s = getComputedStyle(el);
+    return {
+      tag: el.tagName,
+      className: el.className?.toString().slice(0, 100),
+      color: s.color,
+      backgroundColor: s.backgroundColor,
+      fontFamily: s.fontFamily,
+      fontSize: s.fontSize,
+      fontWeight: s.fontWeight,
+      lineHeight: s.lineHeight,
+      letterSpacing: s.letterSpacing,
+      padding: s.padding,
+      margin: s.margin,
+      borderRadius: s.borderRadius,
+      boxShadow: s.boxShadow,
+      border: s.border,
+      transition: s.transition,
+    };
+  });
+}
+return results;
+```
+
+**URL.4 Extract all unique colors on the page:**
+```javascript
+// Walk the DOM and collect all computed colors
+const colors = new Set();
+const allEls = document.querySelectorAll('*');
+for (const el of allEls) {
+  const s = getComputedStyle(el);
+  [s.color, s.backgroundColor, s.borderColor, s.outlineColor].forEach(c => {
+    if (c && c !== 'rgba(0, 0, 0, 0)' && c !== 'transparent') colors.add(c);
+  });
+}
+return [...colors];
+```
+
+**URL.5 Dark mode extraction (if applicable):**
+```
+Use Playwright to emulate prefers-color-scheme: dark.
+Re-run URL.2-URL.4 to capture dark mode tokens.
+Compare light vs dark to identify the theming strategy.
+```
+
+**URL.6 Capture additional pages (if user requests):**
+If the user says "extract from the whole site" or provides multiple URLs:
+- Navigate to each URL
+- Repeat URL.2-URL.4
+- Cross-reference to find page-specific vs. site-wide tokens
+
+**URL.7 Synthesize:**
+After extraction, you have raw computed values — not a design system yet.
+Map the raw data into the same structure Phase 2 expects:
+- Cluster RGB/HSL values into a color palette with inferred roles
+- Group font declarations into a type scale
+- Identify spacing patterns
+- Note: You won't have component names — describe them by function ("primary CTA button", "card container")
+
+Then proceed to **Phase 2** (Analysis & Deduplication) with this data, skipping Phase 0 and Phase 1.
+
+**Important:** When the source is a URL, the DESIGN.md should note:
+```markdown
+> **Source:** Extracted from [URL] on [date] via computed styles.
+> This is a visual reference, not a code-level extraction.
+> Component names are inferred from DOM roles, not source code.
+```
+
+---
+
+### Phase HTML: Local HTML File Extraction (when source is .html files)
+
+When the user provides local HTML files (saved web pages, exported prototypes, open-source templates):
+
+**HTML.1 Scan the HTML file(s):**
+- Extract `<style>` blocks and parse all CSS rules
+- Extract `<link rel="stylesheet">` references — read the linked CSS files if local
+- Extract inline `style=""` attributes from all elements
+- Parse any `<script>` tags that set CSS variables dynamically
+
+**HTML.2 Extract tokens:**
+Same extraction logic as Phase 1, but applied to the HTML/CSS content:
+- All color values (hex, rgb, hsl, css variables)
+- All font declarations
+- All spacing values
+- Border radius, shadows, transitions
+
+Then proceed to **Phase 2** with this data.
+
+---
 
 ### Phase 0: Sub-System Detection
 
