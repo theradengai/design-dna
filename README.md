@@ -131,6 +131,16 @@ Score: 12/15 files fully compliant
 - **Path is identity.** File path determines which sub-system's rules apply.
 - **Components are first-class.** The inventory matters as much as the color tokens.
 
+## Engineering Discipline
+
+Inspired by [superpowers](https://github.com/obra/superpowers), design-dna enforces workflow rigor through three mechanisms:
+
+**Hard Gates** — Non-negotiable checkpoints that prevent skipping steps. You can't generate DESIGN.md without completing the scan. You can't audit without an existing DESIGN.md. You can't declare "done" without verification evidence.
+
+**Verification Protocol** — No completion claims without fresh evidence. Every phase must produce countable, reviewable output (token counts, file lists, preview pages) before moving forward.
+
+**Rationalization Prevention** — A table of common shortcuts the AI might try to take ("this color is close enough", "this component is too small to audit") with explicit rebuttals. Prevents the AI from talking itself out of thoroughness.
+
 ## Requirements
 
 - [Claude Code](https://docs.anthropic.com/en/docs/claude-code) (CLI)

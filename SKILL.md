@@ -1,6 +1,6 @@
 ---
 name: design-dna
-version: 1.2.0
+version: 1.3.0
 description: |
   Your project's design DNA — extract, enforce, and evolve. Scans existing frontend code,
   open-source repos, or live websites to reverse-engineer colors, typography, spacing, components,
@@ -796,6 +796,77 @@ When user says "update DESIGN.md" or adds new components:
 - Add new components to inventory
 - Add new tokens (with user confirmation)
 - Log changes in Decisions Log
+
+---
+
+## Hard Gates
+
+These are non-negotiable checkpoints. Do NOT proceed past a gate until its condition is met.
+
+<HARD-GATE id="inventory-before-extraction">
+Do NOT generate DESIGN.md (Phase 4) until you have:
+1. Completed the full scan (Phase 1) with actual data — not assumptions
+2. Presented the inconsistency report (Phase 2.5) to the user
+3. Received user confirmation (Phase 3) on the findings
+Skipping straight to DESIGN.md without evidence is a protocol violation.
+</HARD-GATE>
+
+<HARD-GATE id="design-md-before-enforce">
+Do NOT run Enforce mode (Phase 6) without an existing DESIGN.md.
+If no DESIGN.md exists, switch to Extract mode first.
+Never "audit from memory" or "audit based on what looks right."
+</HARD-GATE>
+
+<HARD-GATE id="system-resolution-before-audit">
+In multi-system projects, do NOT audit a file until you have resolved which sub-system
+it belongs to via the "File → System Mapping Rules." Auditing against the wrong spec
+is worse than not auditing at all.
+</HARD-GATE>
+
+<HARD-GATE id="preview-before-done">
+Do NOT declare extraction complete without generating verification evidence.
+At minimum: present the user with a summary showing token counts, component counts,
+and key decisions. Ideally: generate the HTML preview page so the user can visually
+confirm the system matches their intent.
+</HARD-GATE>
+
+---
+
+## Verification Protocol
+
+Borrowed from the "verification-before-completion" discipline. The iron law:
+
+**NO COMPLETION CLAIMS WITHOUT FRESH VERIFICATION EVIDENCE.**
+
+Before declaring any phase complete, you must:
+1. **IDENTIFY** what evidence proves it's done
+2. **PRODUCE** the evidence (counts, diffs, screenshots, preview pages)
+3. **PRESENT** the evidence to the user
+4. **ONLY THEN** claim completion
+
+### Red flags — stop immediately if you catch yourself:
+- Using "should be correct," "looks right," "probably matches"
+- Claiming the DESIGN.md is complete without reviewing its contents against the scan data
+- Saying "all files compliant" without showing the file list
+- Expressing satisfaction before producing evidence
+
+---
+
+## Rationalization Prevention
+
+Common excuses and why they're wrong:
+
+| Excuse | Reality |
+|--------|---------|
+| "This color is close enough" | Close enough is drift. Use the exact token or flag it as a violation with `file:line`. |
+| "This component is too small to audit" | Every visible element contributes to consistency. If it renders pixels, it's in scope. |
+| "I already scanned this area" | If you can't show the evidence, you didn't scan it. Re-scan. |
+| "The user probably wants me to skip this" | The user invoked /design-dna for thoroughness. Don't optimize for speed at the cost of accuracy. |
+| "This is just a one-off page" | One-off pages are where drift starts. Audit them the same as core pages. |
+| "Dark mode can be inferred" | Dark mode has its own tokens. Extract them explicitly or note that dark mode wasn't found. |
+| "The inconsistency is intentional" | You don't decide intent — the user does. Flag it and let them confirm. |
+
+**Core principle:** Violating the letter of the rules is violating the spirit of the rules.
 
 ---
 
