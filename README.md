@@ -1,4 +1,4 @@
-# design-dna
+#  design-compiler
 
 Turn implicit design intent into explicit, enforceable, auditable specs.
 
